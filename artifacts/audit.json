@@ -1,0 +1,108 @@
+{
+  "n_rows": 1230,
+  "n_columns": 16,
+  "class_counts": {
+    "billing": 501,
+    "technical": 325,
+    "account": 203,
+    "shipping": 100,
+    "other": 67
+  },
+  "class_proportions": {
+    "billing": 0.418896,
+    "technical": 0.271739,
+    "account": 0.169732,
+    "shipping": 0.083612,
+    "other": 0.05602
+  },
+  "missing_labels": 34,
+  "duplicate_rows": 30,
+  "duplicate_ticket_ids": 60,
+  "missing_values": {
+    "priority": 97,
+    "customer_tier": 70,
+    "customer_tenure_days": 75,
+    "prior_ticket_count": 66,
+    "category": 34,
+    "resolution_time_hours": 57,
+    "resolution_note": 117,
+    "closed_at": 57
+  },
+  "date_min": "2025-01-01T14:17:00",
+  "date_max": "2025-11-27T19:36:00",
+  "leakage_findings": [
+    {
+      "column": "ticket_id",
+      "kind": "identifier",
+      "reason": "Row identifier: unique per ticket, no reusable signal and unsafe when duplicate tickets exist.",
+      "evidence": {
+        "unique_ratio": 0.9756
+      }
+    },
+    {
+      "column": "assigned_team",
+      "kind": "post_outcome",
+      "reason": "The resolution queue is assigned during triage, which already used the true category. It is not known before a prediction is made.",
+      "evidence": {
+        "majority_accuracy": 0.9273,
+        "majority_baseline": 0.4189,
+        "coverage": 1.0,
+        "n_unique_values": 5
+      }
+    },
+    {
+      "column": "status",
+      "kind": "post_outcome",
+      "reason": "Final ticket status is only known after the ticket has been handled.",
+      "evidence": {
+        "majority_accuracy": 0.4189,
+        "majority_baseline": 0.4189,
+        "coverage": 1.0,
+        "n_unique_values": 3
+      }
+    },
+    {
+      "column": "resolution_time_hours",
+      "kind": "post_outcome",
+      "reason": "Measured after the ticket is resolved, which is after the label exists.",
+      "evidence": {
+        "eta_squared": 0.9164,
+        "numeric": true
+      }
+    },
+    {
+      "column": "resolution_note",
+      "kind": "post_outcome_text",
+      "reason": "Free text written by the agent after the category was decided.",
+      "evidence": {
+        "unique_ratio": 0.0041,
+        "example": "Refund issued after billing adjustment."
+      }
+    },
+    {
+      "column": "closed_at",
+      "kind": "post_outcome",
+      "reason": "Timestamp recorded only when the ticket closes.",
+      "evidence": {
+        "unique_ratio": 0.9293,
+        "datetime": true
+      }
+    }
+  ],
+  "warnings": [
+    "34 rows have a missing target label and must be excluded before supervised training.",
+    "30 duplicate rows detected. Deduplicate before splitting to prevent duplicate leakage across train and test.",
+    "Leakage candidates detected: ticket_id, assigned_team, status, resolution_time_hours, resolution_note, closed_at. Never use them as features.",
+    "Class imbalance: the largest category has 41.9% of labeled rows. Report macro F1; accuracy alone is misleading."
+  ],
+  "allowed_features": [
+    "customer_tenure_days",
+    "prior_ticket_count",
+    "channel",
+    "priority",
+    "customer_tier",
+    "region",
+    "subject",
+    "description"
+  ]
+}

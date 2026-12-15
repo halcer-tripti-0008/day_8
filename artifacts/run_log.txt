@@ -1,0 +1,12 @@
+Day 08 - Ticket category prediction with leakage prevention
+Seed: 42 | fingerprint: 43288abd4bc839fa
+Raw rows: 1230 | modeling rows: 1166 | columns: 16
+Split: stratified_random_val20_test20 (train/val/test = 699/233/234)
+Class shares: billing=41.9%, technical=27.2%, account=17.0%, shipping=8.4%, other=5.6%
+Leakage candidates: ticket_id, assigned_team, status, resolution_time_hours, resolution_note, closed_at
+Validation macro F1: dummy=0.118 vs logistic=0.758
+Selected model: logistic_regression
+Test macro F1: 0.769 | accuracy: 0.821 | weighted F1: 0.830
+Leakage diagnostic: clean=0.769 leaky=0.975 inflation=+0.205 -> confirmed
+Time holdout macro F1: 0.777
+Acceptance: 5/5 passed

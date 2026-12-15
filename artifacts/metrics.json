@@ -1,0 +1,1094 @@
+{
+  "seed": 42,
+  "config": {
+    "n_rows": 1230,
+    "n_rows_source": 1200,
+    "source_dataset": null,
+    "n_rows_modeling": 1166,
+    "val_size": 0.2,
+    "test_size": 0.2,
+    "tfidf_min_df": 2,
+    "tfidf_max_features": 4000,
+    "logistic_C": 2.0,
+    "model": "logistic_regression",
+    "class_weight": "balanced",
+    "primary_metric": "macro_f1",
+    "leakage_guard": true,
+    "random_state": 42
+  },
+  "problem_specification": {
+    "title": "Ticket category prediction for queue routing",
+    "target": "category",
+    "unit_of_prediction": "One historical support ticket at the moment it is created.",
+    "prediction_time": "Immediately at ticket creation, before triage, queue assignment, agent handling or resolution.",
+    "business_objective": "Route every new ticket to the correct resolution queue on arrival so manual triage time and first-response latency go down.",
+    "success_metric": "Macro F1 >= 0.75 on the untouched test set, with every category F1 >= 0.55 and at least 0.80 accuracy.",
+    "primary_metric": "macro_f1",
+    "secondary_metrics": [
+      "weighted_f1",
+      "balanced_accuracy",
+      "per_class_f1"
+    ],
+    "metric_rationale": "The target is imbalanced (the largest category is close to half of all tickets) and every category matters operationally, including the rare 'other' queue. Macro F1 weights all categories equally, while accuracy would be dominated by the majority class and would reward a model that always predicts 'billing'.",
+    "allowed_features": [
+      "customer_tenure_days",
+      "prior_ticket_count",
+      "channel",
+      "priority",
+      "customer_tier",
+      "region",
+      "subject",
+      "description"
+    ],
+    "numeric_features": [
+      "customer_tenure_days",
+      "prior_ticket_count"
+    ],
+    "categorical_features": [
+      "channel",
+      "priority",
+      "customer_tier",
+      "region"
+    ],
+    "text_features": [
+      "subject",
+      "description"
+    ],
+    "excluded_features": [
+      "ticket_id",
+      "assigned_team",
+      "status",
+      "resolution_time_hours",
+      "resolution_note",
+      "closed_at"
+    ],
+    "assumptions": [
+      "The recorded category is the correct operational label for the ticket.",
+      "All allowed fields are captured before or at ticket creation.",
+      "Duplicate content signatures describe the same underlying ticket.",
+      "The historical snapshot is representative of the next scoring window."
+    ],
+    "limitations": [
+      "Synthetic ticket text is simpler than real customer language.",
+      "No customer or agent history beyond the ticket row is available.",
+      "Labels recorded by agents may contain noise.",
+      "Only five categories exist in this dataset.",
+      "The baseline is a linear model with default regularisation."
+    ]
+  },
+  "audit": {
+    "n_rows": 1230,
+    "n_columns": 16,
+    "class_counts": {
+      "billing": 501,
+      "technical": 325,
+      "account": 203,
+      "shipping": 100,
+      "other": 67
+    },
+    "class_proportions": {
+      "billing": 0.418896,
+      "technical": 0.271739,
+      "account": 0.169732,
+      "shipping": 0.083612,
+      "other": 0.05602
+    },
+    "missing_labels": 34,
+    "duplicate_rows": 30,
+    "duplicate_ticket_ids": 60,
+    "missing_values": {
+      "priority": 97,
+      "customer_tier": 70,
+      "customer_tenure_days": 75,
+      "prior_ticket_count": 66,
+      "category": 34,
+      "resolution_time_hours": 57,
+      "resolution_note": 117,
+      "closed_at": 57
+    },
+    "date_min": "2025-01-01T14:17:00",
+    "date_max": "2025-11-27T19:36:00",
+    "leakage_findings": [
+      {
+        "column": "ticket_id",
+        "kind": "identifier",
+        "reason": "Row identifier: unique per ticket, no reusable signal and unsafe when duplicate tickets exist.",
+        "evidence": {
+          "unique_ratio": 0.9756
+        }
+      },
+      {
+        "column": "assigned_team",
+        "kind": "post_outcome",
+        "reason": "The resolution queue is assigned during triage, which already used the true category. It is not known before a prediction is made.",
+        "evidence": {
+          "majority_accuracy": 0.9273,
+          "majority_baseline": 0.4189,
+          "coverage": 1.0,
+          "n_unique_values": 5
+        }
+      },
+      {
+        "column": "status",
+        "kind": "post_outcome",
+        "reason": "Final ticket status is only known after the ticket has been handled.",
+        "evidence": {
+          "majority_accuracy": 0.4189,
+          "majority_baseline": 0.4189,
+          "coverage": 1.0,
+          "n_unique_values": 3
+        }
+      },
+      {
+        "column": "resolution_time_hours",
+        "kind": "post_outcome",
+        "reason": "Measured after the ticket is resolved, which is after the label exists.",
+        "evidence": {
+          "eta_squared": 0.9164,
+          "numeric": true
+        }
+      },
+      {
+        "column": "resolution_note",
+        "kind": "post_outcome_text",
+        "reason": "Free text written by the agent after the category was decided.",
+        "evidence": {
+          "unique_ratio": 0.0041,
+          "example": "Refund issued after billing adjustment."
+        }
+      },
+      {
+        "column": "closed_at",
+        "kind": "post_outcome",
+        "reason": "Timestamp recorded only when the ticket closes.",
+        "evidence": {
+          "unique_ratio": 0.9293,
+          "datetime": true
+        }
+      }
+    ],
+    "warnings": [
+      "34 rows have a missing target label and must be excluded before supervised training.",
+      "30 duplicate rows detected. Deduplicate before splitting to prevent duplicate leakage across train and test.",
+      "Leakage candidates detected: ticket_id, assigned_team, status, resolution_time_hours, resolution_note, closed_at. Never use them as features.",
+      "Class imbalance: the largest category has 41.9% of labeled rows. Report macro F1; accuracy alone is misleading."
+    ],
+    "allowed_features": [
+      "customer_tenure_days",
+      "prior_ticket_count",
+      "channel",
+      "priority",
+      "customer_tier",
+      "region",
+      "subject",
+      "description"
+    ]
+  },
+  "preparation": {
+    "rows_in": 1230,
+    "rows_missing_label": 34,
+    "rows_duplicate": 30,
+    "rows_out": 1166,
+    "missing_label_share": 0.027642,
+    "duplicate_share": 0.02439
+  },
+  "split": {
+    "strategy": "stratified_random_val20_test20",
+    "seed": 42,
+    "n_samples": 1166,
+    "sizes": {
+      "train": 699,
+      "val": 233,
+      "test": 234
+    },
+    "test_share": 0.200686,
+    "val_share": 0.199828,
+    "class_counts": {
+      "train": {
+        "billing": 293,
+        "technical": 191,
+        "account": 117,
+        "shipping": 58,
+        "other": 40
+      },
+      "val": {
+        "billing": 98,
+        "technical": 63,
+        "account": 39,
+        "shipping": 19,
+        "other": 14
+      },
+      "test": {
+        "billing": 98,
+        "technical": 64,
+        "account": 39,
+        "shipping": 20,
+        "other": 13
+      }
+    },
+    "class_proportions": {
+      "train": {
+        "billing": 0.41917,
+        "technical": 0.273247,
+        "account": 0.167382,
+        "shipping": 0.082976,
+        "other": 0.057225
+      },
+      "val": {
+        "billing": 0.420601,
+        "technical": 0.270386,
+        "account": 0.167382,
+        "shipping": 0.081545,
+        "other": 0.060086
+      },
+      "test": {
+        "billing": 0.418803,
+        "technical": 0.273504,
+        "account": 0.166667,
+        "shipping": 0.08547,
+        "other": 0.055556
+      }
+    },
+    "max_train_test_class_share_delta": 0.002494,
+    "cross_split_duplicate_signatures": 0,
+    "overlap_free": true,
+    "index_fingerprint": "934cf1fe94270c64",
+    "justification": "Stratified random 60/20/20 split with a fixed seed. Stratification keeps all five categories, including the rare 'other' queue, represented in every split so macro F1 is reliable. Rows are deduplicated on content before splitting, so the same ticket cannot appear in both train and test. Validation is used only to select between baseline candidates; the test split is scored once for the selected model. A separate chronological 70/30 holdout checks forward-looking stability because ticket mix drifts over time."
+  },
+  "validation_selection": {
+    "rule": "Choose the candidate with the highest validation macro F1; break ties toward the simpler model. The test split is scored once, after selection.",
+    "candidates": {
+      "most_frequent_dummy": {
+        "macro_f1": 0.118429,
+        "accuracy": 0.420601,
+        "weighted_f1": 0.249057,
+        "balanced_accuracy": 0.2
+      },
+      "logistic_regression": {
+        "macro_f1": 0.75774,
+        "accuracy": 0.806867,
+        "weighted_f1": 0.815185,
+        "balanced_accuracy": 0.817688
+      }
+    },
+    "selected_model": "logistic_regression",
+    "selected_validation_macro_f1": 0.75774,
+    "test_untouched_during_selection": true
+  },
+  "metrics": {
+    "primary_metric": "macro_f1",
+    "selection_metric": "validation_macro_f1",
+    "candidates": {
+      "most_frequent_dummy": {
+        "validation": {
+          "n_samples": 233,
+          "accuracy": 0.420601,
+          "macro_f1": 0.118429,
+          "weighted_f1": 0.249057,
+          "balanced_accuracy": 0.2,
+          "majority_baseline_accuracy": 0.420601,
+          "per_class": {
+            "billing": {
+              "precision": 0.420601,
+              "recall": 1.0,
+              "f1": 0.592145,
+              "support": 98
+            },
+            "technical": {
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "support": 63
+            },
+            "account": {
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "support": 39
+            },
+            "shipping": {
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "support": 19
+            },
+            "other": {
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "support": 14
+            }
+          },
+          "confusion_matrix": [
+            [
+              98,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              63,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              39,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              19,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              14,
+              0,
+              0,
+              0,
+              0
+            ]
+          ],
+          "labels": [
+            "billing",
+            "technical",
+            "account",
+            "shipping",
+            "other"
+          ]
+        },
+        "test": {
+          "n_samples": 234,
+          "accuracy": 0.418803,
+          "macro_f1": 0.118072,
+          "weighted_f1": 0.247245,
+          "balanced_accuracy": 0.2,
+          "majority_baseline_accuracy": 0.418803,
+          "per_class": {
+            "billing": {
+              "precision": 0.418803,
+              "recall": 1.0,
+              "f1": 0.590361,
+              "support": 98
+            },
+            "technical": {
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "support": 64
+            },
+            "account": {
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "support": 39
+            },
+            "shipping": {
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "support": 20
+            },
+            "other": {
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "support": 13
+            }
+          },
+          "confusion_matrix": [
+            [
+              98,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              64,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              39,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              20,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              13,
+              0,
+              0,
+              0,
+              0
+            ]
+          ],
+          "labels": [
+            "billing",
+            "technical",
+            "account",
+            "shipping",
+            "other"
+          ]
+        }
+      },
+      "logistic_regression": {
+        "validation": {
+          "n_samples": 233,
+          "accuracy": 0.806867,
+          "macro_f1": 0.75774,
+          "weighted_f1": 0.815185,
+          "balanced_accuracy": 0.817688,
+          "majority_baseline_accuracy": 0.420601,
+          "per_class": {
+            "billing": {
+              "precision": 0.943182,
+              "recall": 0.846939,
+              "f1": 0.892473,
+              "support": 98
+            },
+            "technical": {
+              "precision": 0.921569,
+              "recall": 0.746032,
+              "f1": 0.824561,
+              "support": 63
+            },
+            "account": {
+              "precision": 0.707317,
+              "recall": 0.74359,
+              "f1": 0.725,
+              "support": 39
+            },
+            "shipping": {
+              "precision": 0.548387,
+              "recall": 0.894737,
+              "f1": 0.68,
+              "support": 19
+            },
+            "other": {
+              "precision": 0.545455,
+              "recall": 0.857143,
+              "f1": 0.666667,
+              "support": 14
+            }
+          },
+          "confusion_matrix": [
+            [
+              83,
+              2,
+              7,
+              5,
+              1
+            ],
+            [
+              3,
+              47,
+              3,
+              5,
+              5
+            ],
+            [
+              1,
+              1,
+              29,
+              4,
+              4
+            ],
+            [
+              1,
+              0,
+              1,
+              17,
+              0
+            ],
+            [
+              0,
+              1,
+              1,
+              0,
+              12
+            ]
+          ],
+          "labels": [
+            "billing",
+            "technical",
+            "account",
+            "shipping",
+            "other"
+          ]
+        },
+        "test": {
+          "n_samples": 234,
+          "accuracy": 0.820513,
+          "macro_f1": 0.76944,
+          "weighted_f1": 0.829897,
+          "balanced_accuracy": 0.828014,
+          "majority_baseline_accuracy": 0.418803,
+          "per_class": {
+            "billing": {
+              "precision": 0.952941,
+              "recall": 0.826531,
+              "f1": 0.885246,
+              "support": 98
+            },
+            "technical": {
+              "precision": 0.927273,
+              "recall": 0.796875,
+              "f1": 0.857143,
+              "support": 64
+            },
+            "account": {
+              "precision": 0.727273,
+              "recall": 0.820513,
+              "f1": 0.771084,
+              "support": 39
+            },
+            "shipping": {
+              "precision": 0.653846,
+              "recall": 0.85,
+              "f1": 0.73913,
+              "support": 20
+            },
+            "other": {
+              "precision": 0.458333,
+              "recall": 0.846154,
+              "f1": 0.594595,
+              "support": 13
+            }
+          },
+          "confusion_matrix": [
+            [
+              81,
+              2,
+              5,
+              5,
+              5
+            ],
+            [
+              1,
+              51,
+              5,
+              3,
+              4
+            ],
+            [
+              2,
+              2,
+              32,
+              1,
+              2
+            ],
+            [
+              0,
+              0,
+              1,
+              17,
+              2
+            ],
+            [
+              1,
+              0,
+              1,
+              0,
+              11
+            ]
+          ],
+          "labels": [
+            "billing",
+            "technical",
+            "account",
+            "shipping",
+            "other"
+          ]
+        }
+      }
+    },
+    "selected_model": "logistic_regression",
+    "selected_validation": {
+      "n_samples": 233,
+      "accuracy": 0.806867,
+      "macro_f1": 0.75774,
+      "weighted_f1": 0.815185,
+      "balanced_accuracy": 0.817688,
+      "majority_baseline_accuracy": 0.420601,
+      "per_class": {
+        "billing": {
+          "precision": 0.943182,
+          "recall": 0.846939,
+          "f1": 0.892473,
+          "support": 98
+        },
+        "technical": {
+          "precision": 0.921569,
+          "recall": 0.746032,
+          "f1": 0.824561,
+          "support": 63
+        },
+        "account": {
+          "precision": 0.707317,
+          "recall": 0.74359,
+          "f1": 0.725,
+          "support": 39
+        },
+        "shipping": {
+          "precision": 0.548387,
+          "recall": 0.894737,
+          "f1": 0.68,
+          "support": 19
+        },
+        "other": {
+          "precision": 0.545455,
+          "recall": 0.857143,
+          "f1": 0.666667,
+          "support": 14
+        }
+      },
+      "confusion_matrix": [
+        [
+          83,
+          2,
+          7,
+          5,
+          1
+        ],
+        [
+          3,
+          47,
+          3,
+          5,
+          5
+        ],
+        [
+          1,
+          1,
+          29,
+          4,
+          4
+        ],
+        [
+          1,
+          0,
+          1,
+          17,
+          0
+        ],
+        [
+          0,
+          1,
+          1,
+          0,
+          12
+        ]
+      ],
+      "labels": [
+        "billing",
+        "technical",
+        "account",
+        "shipping",
+        "other"
+      ]
+    },
+    "selected_test": {
+      "n_samples": 234,
+      "accuracy": 0.820513,
+      "macro_f1": 0.76944,
+      "weighted_f1": 0.829897,
+      "balanced_accuracy": 0.828014,
+      "majority_baseline_accuracy": 0.418803,
+      "per_class": {
+        "billing": {
+          "precision": 0.952941,
+          "recall": 0.826531,
+          "f1": 0.885246,
+          "support": 98
+        },
+        "technical": {
+          "precision": 0.927273,
+          "recall": 0.796875,
+          "f1": 0.857143,
+          "support": 64
+        },
+        "account": {
+          "precision": 0.727273,
+          "recall": 0.820513,
+          "f1": 0.771084,
+          "support": 39
+        },
+        "shipping": {
+          "precision": 0.653846,
+          "recall": 0.85,
+          "f1": 0.73913,
+          "support": 20
+        },
+        "other": {
+          "precision": 0.458333,
+          "recall": 0.846154,
+          "f1": 0.594595,
+          "support": 13
+        }
+      },
+      "confusion_matrix": [
+        [
+          81,
+          2,
+          5,
+          5,
+          5
+        ],
+        [
+          1,
+          51,
+          5,
+          3,
+          4
+        ],
+        [
+          2,
+          2,
+          32,
+          1,
+          2
+        ],
+        [
+          0,
+          0,
+          1,
+          17,
+          2
+        ],
+        [
+          1,
+          0,
+          1,
+          0,
+          11
+        ]
+      ],
+      "labels": [
+        "billing",
+        "technical",
+        "account",
+        "shipping",
+        "other"
+      ]
+    },
+    "test_evaluated_once": true
+  },
+  "leakage_assessment": {
+    "hypothesis": "assigned_team, status, resolution_time_hours, resolution_note and closed_at are produced after the category is known. A model using them should score far above the clean baseline. The gap is evidence of target leakage.",
+    "flagged_columns": [
+      "ticket_id",
+      "assigned_team",
+      "status",
+      "resolution_time_hours",
+      "resolution_note",
+      "closed_at"
+    ],
+    "clean_test_macro_f1": 0.76944,
+    "leaky_test_macro_f1": 0.974845,
+    "macro_f1_inflation": 0.205405,
+    "clean_test_accuracy": 0.820513,
+    "leaky_test_accuracy": 0.982906,
+    "leaky_validation": {
+      "macro_f1": 0.966924,
+      "accuracy": 0.978541,
+      "weighted_f1": 0.978749,
+      "balanced_accuracy": 0.97333
+    },
+    "leaky_test": {
+      "n_samples": 234,
+      "accuracy": 0.982906,
+      "macro_f1": 0.974845,
+      "weighted_f1": 0.983095,
+      "balanced_accuracy": 0.985662,
+      "majority_baseline_accuracy": 0.418803,
+      "per_class": {
+        "billing": {
+          "precision": 0.989691,
+          "recall": 0.979592,
+          "f1": 0.984615,
+          "support": 98
+        },
+        "technical": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 64
+        },
+        "account": {
+          "precision": 0.973684,
+          "recall": 0.948718,
+          "f1": 0.961039,
+          "support": 39
+        },
+        "shipping": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 20
+        },
+        "other": {
+          "precision": 0.866667,
+          "recall": 1.0,
+          "f1": 0.928571,
+          "support": 13
+        }
+      },
+      "confusion_matrix": [
+        [
+          96,
+          0,
+          1,
+          0,
+          1
+        ],
+        [
+          0,
+          64,
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          37,
+          0,
+          1
+        ],
+        [
+          0,
+          0,
+          0,
+          20,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          13
+        ]
+      ],
+      "labels": [
+        "billing",
+        "technical",
+        "account",
+        "shipping",
+        "other"
+      ]
+    },
+    "verdict": "confirmed",
+    "diagnostic_only": true,
+    "guard_enforced_for_production_pipeline": true
+  },
+  "time_holdout": {
+    "strategy": "time_ordered_val0_test30",
+    "train_rows": 816,
+    "test_rows": 350,
+    "test_share": 0.300172,
+    "metrics": {
+      "n_samples": 350,
+      "accuracy": 0.825714,
+      "macro_f1": 0.776768,
+      "weighted_f1": 0.834322,
+      "balanced_accuracy": 0.834446,
+      "majority_baseline_accuracy": 0.357143,
+      "per_class": {
+        "billing": {
+          "precision": 0.922414,
+          "recall": 0.891667,
+          "f1": 0.90678,
+          "support": 120
+        },
+        "technical": {
+          "precision": 0.95,
+          "recall": 0.76,
+          "f1": 0.844444,
+          "support": 125
+        },
+        "account": {
+          "precision": 0.792453,
+          "recall": 0.792453,
+          "f1": 0.792453,
+          "support": 53
+        },
+        "shipping": {
+          "precision": 0.658537,
+          "recall": 0.870968,
+          "f1": 0.75,
+          "support": 31
+        },
+        "other": {
+          "precision": 0.45,
+          "recall": 0.857143,
+          "f1": 0.590164,
+          "support": 21
+        }
+      },
+      "confusion_matrix": [
+        [
+          107,
+          1,
+          3,
+          3,
+          6
+        ],
+        [
+          7,
+          95,
+          6,
+          7,
+          10
+        ],
+        [
+          1,
+          3,
+          42,
+          3,
+          4
+        ],
+        [
+          1,
+          0,
+          1,
+          27,
+          2
+        ],
+        [
+          0,
+          1,
+          1,
+          1,
+          18
+        ]
+      ],
+      "labels": [
+        "billing",
+        "technical",
+        "account",
+        "shipping",
+        "other"
+      ]
+    },
+    "class_share_drift_max": 0.120623,
+    "train_class_proportions": {
+      "billing": 0.452206,
+      "technical": 0.23652,
+      "account": 0.17402,
+      "shipping": 0.080882,
+      "other": 0.056373
+    },
+    "test_class_proportions": {
+      "billing": 0.342857,
+      "technical": 0.357143,
+      "account": 0.151429,
+      "shipping": 0.088571,
+      "other": 0.06
+    },
+    "note": "Classes drift over the year, so a forward-looking score is lower than the stratified benchmark. Production should retrain on a rolling window and monitor drift."
+  },
+  "preprocessing_evidence": {
+    "train_rows": 699,
+    "test_rows_seen_during_fit": 0,
+    "numeric_statistics_match_train": true,
+    "scaler_means_match_imputed_train": true,
+    "categories_from_train_only": true,
+    "numeric_imputer_statistics": {
+      "customer_tenure_days": 196.0,
+      "prior_ticket_count": 2.0
+    },
+    "expected_train_medians": {
+      "customer_tenure_days": 196.0,
+      "prior_ticket_count": 2.0
+    },
+    "scaler_means": {
+      "customer_tenure_days": 246.78397711015737,
+      "prior_ticket_count": 2.4434907010014304
+    },
+    "expected_imputed_train_means": {
+      "customer_tenure_days": 246.78397711015737,
+      "prior_ticket_count": 2.4434907010014304
+    },
+    "categorical_categories": {
+      "channel": [
+        "chat",
+        "email",
+        "phone",
+        "web_form"
+      ],
+      "priority": [
+        "high",
+        "low",
+        "medium",
+        "urgent"
+      ],
+      "customer_tier": [
+        "enterprise",
+        "free",
+        "plus",
+        "pro"
+      ],
+      "region": [
+        "apac",
+        "europe",
+        "latam",
+        "north_america"
+      ]
+    },
+    "train_categories": {
+      "channel": [
+        "chat",
+        "email",
+        "phone",
+        "web_form"
+      ],
+      "priority": [
+        "high",
+        "low",
+        "medium",
+        "urgent"
+      ],
+      "customer_tier": [
+        "enterprise",
+        "free",
+        "plus",
+        "pro"
+      ],
+      "region": [
+        "apac",
+        "europe",
+        "latam",
+        "north_america"
+      ]
+    },
+    "text_vocabulary_size": 495
+  },
+  "fingerprint": "43288abd4bc839fa",
+  "acceptance": {
+    "target_and_metric_aligned": true,
+    "split_strategy_justified": true,
+    "preprocessing_fitted_only_on_training_data": true,
+    "leakage_risks_documented": true,
+    "baseline_reproducible": true,
+    "all_passed": true
+  }
+}
