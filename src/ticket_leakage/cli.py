@@ -56,7 +56,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
 
-    if args.rows < 60:
+    if args.dataset is None and args.rows < 60:
         parser.error("--rows must be at least 60 so every split is feasible")
     if not isinstance(args.seed, int):
         parser.error("--seed must be an integer")
