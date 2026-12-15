@@ -3,11 +3,18 @@
 from __future__ import annotations
 
 import json
+import os
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 
 from ticket_leakage.cli import main
+from ticket_leakage.config import TARGET_COLUMN
 from ticket_leakage.data import generate_tickets, save_dataset
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_cli_runs_and_writes_artifacts(tmp_path, capsys):
@@ -53,7 +60,7 @@ def test_cli_quiet_mode_prints_nothing(tmp_path, capsys):
 
 def test_cli_rejects_too_few_rows(tmp_path):
     with pytest.raises(SystemExit) as error:
-        main(["--rows", "30", "--outdir", str(tmp_path)])
+        main(["--rows", "299", "--outdir", str(tmp_path)])
     assert error.value.code == 2
 
 
@@ -96,3 +103,32 @@ def test_cli_raises_for_missing_dataset(tmp_path):
                 str(tmp_path / "out"),
             ]
         )
+
+
+def test_cli_reports_unsplittable_dataset_without_traceback(tmp_path):
+    frame = generate_tickets(n_rows=300, seed=2)
+    frame[TARGET_COLUMN] = "billing"
+    frame.loc[frame.index[:1], TARGET_COLUMN] = "other"
+    path = save_dataset(frame, tmp_path / "imbalanced.csv")
+    with pytest.raises(SystemExit) as error:
+        main(["--dataset", str(path), "--outdir", str(tmp_path / "out")])
+    assert error.value.code == 2
+
+
+def test_module_entry_point_starts():
+    environment = os.environ.copy()
+    source_path = str(PROJECT_ROOT / "src")
+    environment["PYTHONPATH"] = os.pathsep.join(
+        [source_path, environment.get("PYTHONPATH", "")]
+    )
+    completed = subprocess.run(
+        [sys.executable, "-m", "ticket_leakage", "--help"],
+        cwd=PROJECT_ROOT,
+        env=environment,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert completed.returncode == 0
+    assert "ticket-leakage" in completed.stdout
+    assert "--rows" in completed.stdout

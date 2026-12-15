@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from .config import DEFAULT_ROWS, DEFAULT_SEED
+from .config import DEFAULT_ROWS, DEFAULT_SEED, MIN_EXPERIMENT_ROWS
 from .data import generate_tickets, load_dataset
 from .experiment import run_experiment
 from .preparation import prepare_modeling_data
@@ -24,7 +24,10 @@ def build_parser() -> argparse.ArgumentParser:
         "--rows",
         type=int,
         default=DEFAULT_ROWS,
-        help="number of source tickets to generate (default: %(default)s)",
+        help=(
+            "number of source tickets to generate (default: %(default)s; "
+            "minimum: {})".format(MIN_EXPERIMENT_ROWS)
+        ),
     )
     parser.add_argument(
         "--seed",
@@ -56,27 +59,40 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
 
-    if args.dataset is None and args.rows < 60:
-        parser.error("--rows must be at least 60 so every split is feasible")
+    if args.dataset is None and args.rows < MIN_EXPERIMENT_ROWS:
+        parser.error(
+            "--rows must be at least {} so every category can appear in every "
+            "split".format(MIN_EXPERIMENT_ROWS)
+        )
     if not isinstance(args.seed, int):
         parser.error("--seed must be an integer")
 
     if args.dataset is not None:
         frame = load_dataset(args.dataset)
-        if len(frame) < 60:
-            parser.error("the dataset must have at least 60 rows")
-        result = run_experiment(
-            frame=frame,
-            seed=args.seed,
-            source_dataset=str(args.dataset),
-        )
+        if len(frame) < MIN_EXPERIMENT_ROWS:
+            parser.error(
+                "the dataset must have at least {} rows".format(
+                    MIN_EXPERIMENT_ROWS
+                )
+            )
+        try:
+            result = run_experiment(
+                frame=frame,
+                seed=args.seed,
+                source_dataset=str(args.dataset),
+            )
+        except ValueError as error:
+            parser.error(str(error))
     else:
         frame = generate_tickets(n_rows=args.rows, seed=args.seed)
-        result = run_experiment(
-            frame=frame,
-            seed=args.seed,
-            source_rows=args.rows,
-        )
+        try:
+            result = run_experiment(
+                frame=frame,
+                seed=args.seed,
+                source_rows=args.rows,
+            )
+        except ValueError as error:
+            parser.error(str(error))
     modeling_frame, _ = prepare_modeling_data(frame)
     paths = save_experiment(
         result,

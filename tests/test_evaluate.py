@@ -68,6 +68,18 @@ def test_imbalanced_dummy_accuracy_is_misleading():
 def test_majority_baseline_accuracy():
     assert majority_baseline_accuracy(["a", "a", "b", "c"]) == pytest.approx(0.5)
     assert majority_baseline_accuracy(["a", "a", "a"]) == pytest.approx(1.0)
+    assert majority_baseline_accuracy([]) == 0.0
+
+
+def test_single_class_predictions_are_handled():
+    metrics = classification_metrics(["billing", "billing"], ["billing", "billing"])
+    assert metrics["balanced_accuracy"] == 1.0
+    assert metrics["macro_f1"] < 1.0
+
+
+def test_recommend_primary_metric_for_binary_imbalance():
+    assert recommend_primary_metric({"a": 0.7, "b": 0.3}) == "macro_f1"
+    assert accuracy_is_misleading({"a": 0.7, "b": 0.3}) is True
 
 
 def test_recommend_primary_metric_for_imbalance():

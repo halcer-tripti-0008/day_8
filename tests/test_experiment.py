@@ -9,7 +9,7 @@ import pytest
 
 from ticket_leakage.config import CATEGORY_LABELS, TARGET_COLUMN
 from ticket_leakage.data import generate_tickets
-from ticket_leakage.experiment import run_experiment
+from ticket_leakage.experiment import build_candidate_pipeline, run_experiment
 from ticket_leakage.preparation import prepare_modeling_data
 from ticket_leakage.report import (
     render_decisions_markdown,
@@ -210,6 +210,36 @@ def test_too_few_rows_are_rejected():
     frame = generate_tickets(n_rows=60, seed=1).head(30)
     with pytest.raises(ValueError):
         run_experiment(frame=frame, seed=1)
+
+
+def test_frame_below_workflow_minimum_is_rejected():
+    frame = generate_tickets(n_rows=300, seed=1).head(299)
+    with pytest.raises(ValueError, match="At least 300 rows"):
+        run_experiment(frame=frame, seed=1)
+
+
+@pytest.mark.parametrize("seed", [0, 3, 7])
+def test_workflow_is_stable_at_the_minimum_size(seed):
+    result = run_experiment(
+        frame=generate_tickets(n_rows=300, seed=seed), seed=seed
+    )
+    acceptance = result.acceptance()
+    assert acceptance["all_passed"] is True
+    assert result.split_summary["cross_split_duplicate_signatures"] == 0
+    assert result.model_metrics["selected_model"] == "logistic_regression"
+    assert result.leakage_assessment["macro_f1_inflation"] > 0.0
+
+
+def test_candidate_builder_rejects_unknown_models():
+    with pytest.raises(ValueError, match="Unknown candidate model"):
+        build_candidate_pipeline("mystery_model", random_state=1)
+
+
+def test_candidate_builder_covers_the_dummy():
+    pipeline = build_candidate_pipeline("most_frequent_dummy", random_state=1)
+    from ticket_leakage.pipeline import MODEL_STEP
+
+    assert pipeline.named_steps[MODEL_STEP].strategy == "most_frequent"
 
 
 def test_all_missing_labels_are_rejected():

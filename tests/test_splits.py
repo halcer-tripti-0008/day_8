@@ -246,3 +246,30 @@ def test_split_rejects_uncovered_indices():
             strategy="manual",
             seed=1,
         )
+
+
+def test_split_normalizes_integral_float_indices():
+    split = SplitIndices(
+        train=np.array([0.0, 1.0]),
+        val=np.array([], dtype=float),
+        test=np.array([2.0]),
+        n_samples=3,
+        strategy="manual",
+        seed=1,
+    )
+    assert split.train.dtype.kind in "iu"
+    assert split.val.dtype.kind in "iu"
+    assert split.test.dtype.kind in "iu"
+    assert split.sizes() == {"train": 2, "val": 0, "test": 1}
+
+
+def test_split_rejects_fractional_indices():
+    with pytest.raises(ValueError):
+        SplitIndices(
+            train=np.array([0.5]),
+            val=np.array([]),
+            test=np.array([1.0, 2.0]),
+            n_samples=3,
+            strategy="manual",
+            seed=1,
+        )

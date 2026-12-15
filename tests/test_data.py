@@ -151,6 +151,15 @@ def test_load_rejects_missing_file(tmp_path):
         load_dataset(tmp_path / "missing.csv")
 
 
+def test_load_rejects_dataset_without_target(tmp_path):
+    path = tmp_path / "no_target.csv"
+    pd.DataFrame({"subject": ["a"], "description": ["b"]}).to_csv(
+        path, index=False
+    )
+    with pytest.raises(ValueError):
+        load_dataset(path)
+
+
 def test_resolution_time_is_numeric(raw_tickets):
     assert pd.api.types.is_numeric_dtype(raw_tickets["resolution_time_hours"])
     values = raw_tickets["resolution_time_hours"].dropna()

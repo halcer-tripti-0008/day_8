@@ -33,6 +33,19 @@ class SplitIndices:
             array = np.asarray(getattr(self, name))
             if array.ndim != 1:
                 raise ValueError("{} indices must be one-dimensional".format(name))
+            if array.dtype.kind == "f":
+                if not np.all(np.equal(np.mod(array, 1), 0)):
+                    raise ValueError(
+                        "{} indices must be whole numbers".format(name)
+                    )
+                array = array.astype(int)
+                object.__setattr__(self, name, array)
+            elif array.dtype.kind not in "iu":
+                raise ValueError(
+                    "{} indices must be integers, got dtype {}".format(
+                        name, array.dtype
+                    )
+                )
             if len(array) and (
                 int(array.min()) < 0 or int(array.max()) >= self.n_samples
             ):

@@ -21,6 +21,8 @@ def to_jsonable(value: Any) -> Any:
     """
     if value is None or isinstance(value, str):
         return value
+    if value is pd.NA or value is pd.NaT:
+        return None
     if isinstance(value, np.generic):
         return to_jsonable(value.item())
     if isinstance(value, bool):
@@ -37,7 +39,12 @@ def to_jsonable(value: Any) -> Any:
         return str(value)
     if isinstance(value, dict):
         return {str(key): to_jsonable(item) for key, item in value.items()}
-    if isinstance(value, (list, tuple, set, frozenset)):
+    if isinstance(value, (set, frozenset)):
+        return [
+            to_jsonable(item)
+            for item in sorted(value, key=lambda item: (type(item).__name__, str(item)))
+        ]
+    if isinstance(value, (list, tuple)):
         return [to_jsonable(item) for item in value]
     if is_dataclass(value) and not isinstance(value, type):
         return to_jsonable(asdict(value))

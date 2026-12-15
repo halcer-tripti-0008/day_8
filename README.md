@@ -63,7 +63,7 @@ day_8/
 |   |-- cli.py             # command line entry point
 |   `-- __main__.py
 |-- scripts/run_experiment.py
-|-- tests/                 # pytest suite (145 tests)
+|-- tests/                 # pytest suite (174 tests)
 |-- docs/                  # problem spec, leakage analysis, decisions, viva
 |-- artifacts/             # real run output committed for review
 |-- Dockerfile             # reproducible test/run environment
@@ -74,6 +74,11 @@ day_8/
 ## Setup
 
 Requires Python 3.10+.
+
+The workflow needs at least **300 source tickets** so every category, including
+the rare `other` queue, can appear in every split. The default of 1200 is
+recommended for stable estimates; the generator itself allows smaller frames for
+unit-level inspection but the experiment refuses to run on them.
 
 ```bash
 python -m pip install -r requirements.txt
@@ -194,10 +199,17 @@ evidence are in [`docs/leakage_risks.md`](docs/leakage_risks.md).
 python -m pytest
 ```
 
-The suite contains 145 tests covering generation, audit, problem validation,
+The suite contains 174 tests covering generation, audit, problem validation,
 split integrity, duplicate leakage, the feature guard, train-only preprocessing,
-metrics, the full experiment, the report renderer, artifact writing, and the CLI.
-All tests pass.
+metrics, the full experiment, the report renderer, artifact writing, the CLI, and
+the utility layer. All tests pass, including a run with warnings treated as
+errors (`python -m pytest -W error`).
+
+A separate multi-seed review probe exercised 10 seeds at 300, 500 and 1200
+source rows: every run passed all five acceptance checks with zero warnings and
+zero cross-split duplicates. The minimum-size guard exists because below 300 raw
+rows the rare class can fall under the minimum required for stratified splits,
+which previously produced a raw `ValueError` from the CLI.
 
 ## Documentation
 

@@ -30,6 +30,7 @@ A deterministic synthetic ticket export feeds a five-stage workflow:
 | 13 | Chronological 70/30 holdout as a diagnostic | Treat it as the primary test | It mirrors forward-looking deployment and exposes drift, but reuses rows, so it cannot replace the untouched test |
 | 14 | JSON-safe artifacts with a run fingerprint | Logs only | Reviewable, diffable, and machine-checkable acceptance evidence |
 | 15 | Synthetic data committed with the code | Real ticket export | Reproducible, privacy-safe, and plants every data-quality problem on purpose |
+| 16 | Require >= 300 source rows for a workflow run | Allow any size; resample rare classes | Below 300 the rare `other` class cannot be guaranteed in every split across seeds, which caused avoidable failures; a clear minimum guard is more honest than noisy results |
 
 ## Baseline selection
 

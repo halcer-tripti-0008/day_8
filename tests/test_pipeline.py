@@ -23,6 +23,7 @@ from ticket_leakage.pipeline import (
     TEXT_STEP,
     TEXT_TFIDF_STEP,
     FeatureSet,
+    TextCombiner,
     assert_no_leakage,
     build_baseline_pipeline,
     build_dummy_pipeline,
@@ -329,3 +330,18 @@ def test_leaky_demo_pipeline_is_explicitly_opt_in():
     assert pipeline is not None
     for column in ("assigned_team", "status", "resolution_time_hours", "resolution_note"):
         assert column in features.all_features()
+
+
+def test_text_combiner_supports_ndarray_input():
+    combiner = TextCombiner(separator=" | ")
+    matrix = np.array([["alpha", None], ["beta", "gamma"]], dtype=object)
+    combined = combiner.fit_transform(matrix)
+    assert list(combined) == ["alpha | ", "beta | gamma"]
+    assert combiner.n_features_in_ == 2
+
+
+def test_text_combiner_rejects_invalid_shapes():
+    with pytest.raises(ValueError):
+        TextCombiner().fit_transform(np.array(["alpha", "beta"]))
+    with pytest.raises(ValueError):
+        TextCombiner().fit_transform(np.empty((2, 0), dtype=object))

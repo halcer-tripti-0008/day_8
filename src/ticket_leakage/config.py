@@ -13,6 +13,12 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_SEED = 42
 DEFAULT_ROWS = 1200
 
+# Minimum source rows for a meaningful five-class train/validation/test run.
+# Below this, the rare 'other' category can fall under the per-class split
+# requirement depending on the seed. The generator itself allows smaller frames
+# for unit-level inspection, but the experiment refuses to run on them.
+MIN_EXPERIMENT_ROWS = 300
+
 # ---------------------------------------------------------------------------
 # Column contract
 # ---------------------------------------------------------------------------

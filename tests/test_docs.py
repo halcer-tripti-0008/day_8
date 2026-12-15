@@ -82,7 +82,7 @@ def test_daily_report_has_required_sections():
         "Tomorrow's plan",
     ):
         assert heading in text
-    assert "145" in text
+    assert "174" in text
 
 
 def test_requirements_list_the_stack():

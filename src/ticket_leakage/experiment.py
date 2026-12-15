@@ -12,6 +12,7 @@ from .audit import AuditReport, audit_dataset
 from .config import (
     DEFAULT_ROWS,
     DEFAULT_SEED,
+    MIN_EXPERIMENT_ROWS,
     TARGET_COLUMN,
 )
 from .data import generate_tickets
@@ -122,6 +123,26 @@ def _select_candidate(
     return ranked[0][0]
 
 
+def build_candidate_pipeline(
+    model_name: str,
+    random_state: int = DEFAULT_SEED,
+    tfidf_min_df: int = 2,
+    tfidf_max_features: int = 4000,
+    C: float = 2.0,
+):
+    """Build a named candidate so every evaluation uses the same definition."""
+    if model_name == "most_frequent_dummy":
+        return build_dummy_pipeline(random_state=random_state)
+    if model_name == "logistic_regression":
+        return build_baseline_pipeline(
+            random_state=random_state,
+            tfidf_min_df=tfidf_min_df,
+            tfidf_max_features=tfidf_max_features,
+            C=C,
+        )
+    raise ValueError("Unknown candidate model: {!r}".format(model_name))
+
+
 def run_experiment(
     frame: pd.DataFrame | None = None,
     n_rows: int = DEFAULT_ROWS,
@@ -147,8 +168,13 @@ def run_experiment(
             source_rows = n_rows
     else:
         frame = frame.copy()
-    if len(frame) < 60:
-        raise ValueError("At least 60 rows are required to run the workflow.")
+    if len(frame) < MIN_EXPERIMENT_ROWS:
+        raise ValueError(
+            "At least {} rows are required for a reliable five-class "
+            "train/validation/test run; got {}.".format(
+                MIN_EXPERIMENT_ROWS, len(frame)
+            )
+        )
     if not isinstance(seed, int):
         raise ValueError("seed must be an integer")
 
@@ -277,7 +303,8 @@ def run_experiment(
     )
     time_train_frame = modeling.iloc[time_split.train]
     time_test_frame = modeling.iloc[time_split.test]
-    time_pipeline = build_baseline_pipeline(
+    time_pipeline = build_candidate_pipeline(
+        selected_model,
         random_state=seed,
         tfidf_min_df=tfidf_min_df,
         tfidf_max_features=tfidf_max_features,

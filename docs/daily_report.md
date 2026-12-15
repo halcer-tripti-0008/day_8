@@ -36,14 +36,18 @@
   train-only fit evidence and a leaky diagnostic.
 - Task D: generated decision record (`artifacts/decisions.md`), audit JSON,
   metrics JSON, run log, assumptions and limitations.
-- 145 pytest tests and a CLI (`scripts/run_experiment.py`, `python -m
+- 174 pytest tests and a CLI (`scripts/run_experiment.py`, `python -m
   ticket_leakage`, optional console script).
+- A minimum-size guard (300 source rows) after review found that smaller runs
+  could not guarantee the rare category in every split.
 - Dockerfile used to verify the suite on a machine whose host Python blocks
   compiled extensions.
 
 ## Tests/experiment results
 
-- Test suite: 145 passed.
+- Test suite: 174 passed, including `pytest -W error`.
+- Review probe: 10 seeds at 300/500/1200 rows -> 0 acceptance failures,
+  0 warnings, 0 cross-split duplicates.
 - Reference run (seed 42, 1200 source tickets): 1230 raw rows, 1166 modeling rows.
 - Split: 699 / 233 / 234 (train / validation / test).
 - Dummy baseline: macro F1 0.118, accuracy 0.419.

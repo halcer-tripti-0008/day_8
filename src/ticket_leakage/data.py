@@ -144,13 +144,14 @@ def generate_tickets(n_rows: int = DEFAULT_ROWS, seed: int = DEFAULT_SEED) -> pd
     ----------
     n_rows:
         Number of *source* tickets before planted duplicates are appended.
-        Must be at least 60 so the train/validation/test split stays feasible.
+        At least 60 is required by the generator; the experiment additionally
+        requires >= 300 rows so every rare category survives stratification.
     seed:
         Seed for ``numpy.random.default_rng``. The same seed always produces
         the exact same frame.
     """
     if not isinstance(n_rows, (int, np.integer)) or n_rows < 60:
-        raise ValueError("n_rows must be an integer >= 60 so all splits are feasible.")
+        raise ValueError("n_rows must be an integer >= 60.")
     if not isinstance(seed, (int, np.integer)):
         raise ValueError("seed must be an integer.")
 
